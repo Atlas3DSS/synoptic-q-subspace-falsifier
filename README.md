@@ -50,6 +50,38 @@ All thresholds and hypothesis mappings are frozen pre-data in [`evidence/PREREG_
 
 ---
 
+## Measured Results on Open Koine Greek Corpora (SBLGNT + Nestle 1904)
+
+Bundled strictly as numerical outputs and mechanical cell labels in [`evidence/synoptic_real_greek_results_01.json`](evidence/synoptic_real_greek_results_01.json) (`sha256=944d7427`, `B=2000` pericope-block bootstrap/permutation resamples, `seed=20261219`, `258` deduplicated non-infancy Aland pericopes: `128` TT, `47` DT, `22` M-only, `37` L-only). No Greek corpus files are redistributed; upstream input SHA-256 hashes are recorded in the JSON.
+
+### Summary of Measured Observables (Non-Infancy Strict, `SBLGNT` vs `Nestle 1904`)
+
+| Observable | `SBLGNT` (`MorphGNT`) | `Nestle 1904` (PD) | Delta (`SBL - N1904`) | Confound / Methodological Note |
+|---|---:|---:|---:|---|
+| **O1: TT Markan retention Mantel-Haenszel OR** (`99% CI`) | `4.2889` (`[3.255, 5.745]`) | `4.3405` (`[3.311, 5.817]`) | `-0.0516` | Confound: does not separate direct Mt/Lk coupling from shared Markan narrative salience. |
+| **O2: Non-trivial Minor Agreements** (`obs` vs null mean, `z`) | `631` vs `121.1` (`z = +40.61`, `p = 0.0005`) | `628` (`z = +40.71`, `p = 0.0005`) | `-0.097 z` | Confound: pools direct copying, Mark-Q overlap, and early scribal harmonization. |
+| **O3: DT exact Greek lemma runs** (`p50 / p90 / max`, `>=8` count) | `7 / 26 / 31`, `19/47` (`22.24%` in `>=6`, `p = 0.0005`) | `19/47` (`p = 0.0005`) | `0` pericopes | TT Mt-Lk runs `>=6` are `8.48%` (`2.62x` lower than DT). |
+| **O3: Parallel pericope-order `Kendall tau`** (`DT` vs `TT`) | `DT = 0.3636` vs `TT = 0.7197` | identical | `0.0000` | High DT verbatim runs coexist with half the pericope-order correlation of TT. |
+| **O4: Register-controlled `M - L` midpoint** (`99% CI`) | `-0.1413` (`[-0.272, -0.015]`) | `-0.1503` (`[-0.282, -0.015]`) | `+0.0090` | **Confound flagged:** `Lk_DT = -0.210` reflects Lukan self-style (`M->Lk` bleed absent); `Mt_DT = -0.073` (`99% CI [-0.228, +0.067]` straddles `0`). Needs balanced-N cross-author-only split in v1.1. |
+| **O5: Buneman 4-point residual `Delta`** (`{Mt, Mk, Lk, Jn}`, `99% CI`) | `0.0349` (`[0.0001, 0.0529]`) | `0.0374` (`[0.0001, 0.0510]`) | `-0.0025` | Implied split `Mt\|Lk // Mk\|Jn` in `75.55%` of chapter bootstraps (`Mt\|Mk // Lk\|Jn` `23.05%`); CI lower bound sits on `0.0001`. |
+| **O6: Cross-edition label agreement** (`35` cells) | `35/35` identical | `35/35` identical | `0` flips | Edition choice (`SBLGNT` vs `Nestle 1904`) does not alter any cell label. |
+
+### Mechanical Pre-Registered Cell Labels (`35/35` Identical Across Both Editions)
+
+| Hypothesis | `O1` TT Coupling | `O2` Minor Agrmts | `O3` DT Verbatim | `O4` Reg. Bleed | `O5` Buneman |
+|---|---|---|---|---|---|
+| `H1_2SH_4DH` (strict independent) | `FALSIFIED_STRICT_VERSION` | `FALSIFIED_STRICT_VERSION` | `CONSISTENT` | `DISFAVORED` | `CONSISTENT` |
+| `H2_FARRER_GOULDER_GOODACRE` | `CONSISTENT` | `CONSISTENT` | `CONSISTENT` | `DISFAVORED` | `UNDERDETERMINED` |
+| `H3_TWO_GOSPEL_GRIESBACH` | `CONSISTENT` | `CONSISTENT` | `CONSISTENT` | `UNDERDETERMINED` | `DISFAVORED` |
+| `H4_MATTHEAN_POSTERIORITY` | `CONSISTENT` | `CONSISTENT` | `CONSISTENT` | `CONSISTENT` *(see O4 confound)* | `UNDERDETERMINED` |
+| `H5_AUGUSTINIAN` | `CONSISTENT` | `CONSISTENT` | `CONSISTENT` | `UNDERDETERMINED` | `UNDERDETERMINED` |
+| `H6_MULTISTAGE_PROTO_GOSPEL` | `UNDERDETERMINED` | `UNDERDETERMINED` | `CONSISTENT` | `UNDERDETERMINED` | `UNDERDETERMINED` |
+| `H7_ORAL_MEMORY_TRADITION` (strict oral-only) | `UNDERDETERMINED` | `UNDERDETERMINED` | `FALSIFIED_STRICT_VERSION` | `DISFAVORED` | `UNDERDETERMINED` |
+
+*(Abbreviated table labels map directly to the full schema strings in `evidence/synoptic_real_greek_results_01.json`. No theological or historical verdict is asserted; cells marked with explicit confound notes identify exact v1.1 falsification targets: Markan salience null for `O1`, harmonization stratification for `O2`, and balanced-N cross-author-only scoring for `O4`.)*
+
+---
+
 ## Deep Replication and Verification
 
 ### 1. Run Unit Tests and Planted-Truth Calibration (Zero Dependencies)
