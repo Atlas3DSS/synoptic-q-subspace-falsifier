@@ -1,0 +1,200 @@
+{
+  "study_id": "SYNOPTIC-Q-SUBSPACE-FALSIFIER-01",
+  "version": "1.0.0",
+  "status": "PRE_DATA_LOCKED",
+  "locked_utc": "2026-12-20T07:08:00Z",
+  "license": "MITNC-1.0",
+  "epistemic_scope": {
+    "policy": "THANK_REPLICATE_FALSIFY_LABEL_ONLY",
+    "theological_or_ideological_claims": "PROHIBITED",
+    "allowed_cell_labels": [
+      "CONSISTENT_WITH_OBSERVABLE",
+      "DISFAVORED_BY_OBSERVABLE",
+      "UNDERDETERMINED_OR_CONFOUNDED",
+      "FALSIFIED_STRICT_VERSION"
+    ],
+    "author_auditor_separation": {
+      "subjective_author_prior": "Project initiator expressed an informal pre-data intuition favoring a shared Q source; logged here solely for radical transparency before touching any Greek text.",
+      "audit_weight": 0.0,
+      "affects_scoring_or_thresholds": false
+    }
+  },
+  "published_hypotheses_tested_symmetrically": [
+    {
+      "id": "H1_2SH_4DH",
+      "name": "Two-Source / Four-Document Hypothesis",
+      "directed_graph": "Mk->Mt, Mk->Lk, Q->Mt, Q->Lk (+M->Mt, +L->Lk)",
+      "primary_credits": [
+        "C. H. Weisse (1838), Die evangelische Geschichte",
+        "H. J. Holtzmann (1863), Die synoptischen Evangelien",
+        "B. H. Streeter (1924), The Four Gospels",
+        "J. S. Kloppenborg (2000), Excavating Q (ISBN 9780800626013)"
+      ],
+      "discriminating_predictions": {
+        "O1_tt_retention_coupling": "Weak or near-zero conditional retention coupling between Mt and Lk given Mk after pericope-length control (strict independent redaction).",
+        "O2_minor_agreements": "Low non-trivial lexical/structural Mt+Lk agreements against Mk beyond chance redactional convergence or scribal harmonization.",
+        "O3_dt_verbatim_and_order": "High verbatim lemma runs in DT alongside lower or distinct pericope-order correlation relative to TT.",
+        "O4_redactional_bleed": "Near-zero Mt-unique (M) redactional bleed into Lk DT and near-zero Lk-unique (L) bleed into Mt DT after discourse-register stratification.",
+        "O5_buneman_4point": "Adding a latent shared node (Q) explains DT distance without requiring a direct Mt<->Lk edge; non-zero 4-point conflict expected if direct horizontal transfer occurred."
+      }
+    },
+    {
+      "id": "H2_FARRER_GOULDER_GOODACRE",
+      "name": "Farrer-Goulder-Goodacre Hypothesis (FH)",
+      "directed_graph": "Mk->Mt, Mk->Lk, Mt->Lk (no Q)",
+      "primary_credits": [
+        "A. Farrer (1955), On Dispensing with Q, in Studies in the Gospels (Blackwell, pp. 55-88)",
+        "M. D. Goulder (1989), Luke: A New Paradigm (JSOT, ISBN 9781850751043)",
+        "M. Goodacre (2002), The Case Against Q (TPI, ISBN 9781563383342)"
+      ],
+      "discriminating_predictions": {
+        "O1_tt_retention_coupling": "Positive conditional coupling between Mt and Lk retention/omission over Mk (consistent with Abakuks 2012/2014).",
+        "O2_minor_agreements": "Statistically elevated non-trivial Mt+Lk agreements against Mk in TT.",
+        "O3_dt_verbatim_and_order": "High verbatim runs in DT explained by direct copying Mt->Lk with Lukan thematic reordering.",
+        "O4_redactional_bleed": "Asymmetric directional bleed: Mt-unique (M) vocabulary/style bleeds into Lk DT more strongly than L bleeds into Mt DT after register stratification.",
+        "O5_buneman_4point": "Persistent 4-point split conflict (reticulation) across {Mt, Mk, Lk, outgroup} consistent with a direct horizontal Mt->Lk link."
+      }
+    },
+    {
+      "id": "H3_TWO_GOSPEL_GRIESBACH",
+      "name": "Two-Gospel / Griesbach Hypothesis (2GH)",
+      "directed_graph": "Mt->Lk, {Mt, Lk}->Mk (no Q)",
+      "primary_credits": [
+        "J. J. Griesbach (1789), Commentatio qua Marci evangelium totum e Matthaei et Lucae commentariis decerptum esse monstratur",
+        "W. R. Farmer (1964), The Synoptic Problem"
+      ],
+      "discriminating_predictions": {
+        "O1_tt_retention_coupling": "Strong coupling because Mk selects/conflates from both Mt and Lk.",
+        "O2_minor_agreements": "Elevated Mt+Lk agreements against Mk arise naturally where Mk omits or alters shared Mt/Lk phrasing.",
+        "O3_dt_verbatim_and_order": "DT reflects direct Mt->Lk material omitted by Mk; order correlation across TT reflects Mk alternating between Mt and Lk.",
+        "O4_redactional_bleed": "Directional bleed from Mt->Lk in DT plus both M and L traits appearing inside Mk TT.",
+        "O5_buneman_4point": "Strong 4-point conflict centered on Mk acting as a conflated child node of {Mt, Lk}."
+      }
+    },
+    {
+      "id": "H4_MATTHEAN_POSTERIORITY",
+      "name": "Matthean Posteriority / Wilke Hypothesis (MPH)",
+      "directed_graph": "Mk->Lk, {Mk, Lk}->Mt (no Q; Garrow variant adds conflated pre-Lk/Q strata)",
+      "primary_credits": [
+        "C. G. Wilke (1838), Der Urevangelist",
+        "R. K. MacEwen (2015), Matthean Posteriority (T&T Clark, ISBN 9780567364340)",
+        "A. Garrow (2016), Streeter's 'Other' Synoptic Solution: The Matthew Conflator Hypothesis, NTS 62(2):207-226, doi:10.1017/S0028688515000454"
+      ],
+      "discriminating_predictions": {
+        "O1_tt_retention_coupling": "Positive conditional coupling between Mt and Lk over Mk.",
+        "O2_minor_agreements": "Statistically elevated Mt+Lk agreements against Mk in TT.",
+        "O3_dt_verbatim_and_order": "High verbatim runs in DT explained by direct copying Lk->Mt.",
+        "O4_redactional_bleed": "Reversed directional asymmetry relative to FH: Lk-unique (L) vocabulary/style bleeds into Mt DT more strongly than M bleeds into Lk DT after register stratification.",
+        "O5_buneman_4point": "Persistent 4-point reticulation consistent with direct horizontal Lk->Mt transfer."
+      }
+    },
+    {
+      "id": "H5_AUGUSTINIAN",
+      "name": "Augustinian Hypothesis",
+      "directed_graph": "Mt->Mk->Lk (with Lk using Mt and Mk)",
+      "primary_credits": [
+        "Augustine (c. 400 CE), De consensu evangelistarum",
+        "B. C. Butler (1951), The Originality of St Matthew"
+      ],
+      "discriminating_predictions": {
+        "O1_tt_retention_coupling": "Strong coupling along chain Mt->Mk->Lk with Mk dependent on Mt.",
+        "O2_minor_agreements": "Elevated Mt+Lk agreements where Lk follows Mt over Mk.",
+        "O4_redactional_bleed": "Mt traits bleed into both Mk TT and Lk DT; Mk traits bleed into Lk TT."
+      }
+    },
+    {
+      "id": "H6_MULTISTAGE_PROTO_GOSPEL",
+      "name": "Multi-Stage / Proto-Gospel Hypotheses",
+      "directed_graph": "Intermediate written strata (Proto-Mk, Proto-Mt, recensions) -> canonical Mt, Mk, Lk",
+      "primary_credits": [
+        "M.-E. Boismard et al. (1972), Synopse des quatre Evangiles en francais (Cerf)",
+        "P. Rolland (1984), Les premiers evangiles (Cerf)",
+        "D. Burkett (2004), Rethinking the Gospel Sources (T&T Clark, ISBN 9780567025401)"
+      ],
+      "discriminating_predictions": {
+        "O1_tt_retention_coupling": "Heterogeneous coupling across pericope strata (cluster-specific mixture rather than uniform rate).",
+        "O2_minor_agreements": "Non-trivial MAs cluster in specific proto-stratum pericopes rather than uniformly across all TT.",
+        "O5_buneman_4point": "Stratum-dependent 4-point conflict; single-tree additivity fails globally but improves within homogeneous pericope partitions."
+      }
+    },
+    {
+      "id": "H7_ORAL_MEMORY_TRADITION",
+      "name": "Oral / Memory-Tradition Substrate",
+      "directed_graph": "Shared oral performance and memory substrate (with or without partial literary links)",
+      "primary_credits": [
+        "J. D. G. Dunn (2003), Jesus Remembered (Eerdmans)",
+        "T. C. Mournet (2005), Oral Tradition and Literary Dependency (Mohr Siebeck, WUNT II 195, ISBN 3161484541)",
+        "R. Bauckham (2006/2017), Jesus and the Eyewitnesses (Eerdmans, ISBN 9780802831620 / 9780802874313)"
+      ],
+      "discriminating_predictions": {
+        "O3_dt_verbatim_and_order": "Pure oral-only model predicts short verbatim lemma runs (high lexical/syntactic flexibility around stable thematic nuclei) and low exact long-run incidence; long exact Greek runs (>=8 consecutive lemmas) falsify a strict oral-only model without written mediation.",
+        "O4_redactional_bleed": "Shared oral register yields high sayings-vs-narrative register separation without strong asymmetric M->Lk or L->Mt redactional bleed."
+      }
+    }
+  ],
+  "prior_quantitative_studies_credited": [
+    "A. M. Honore (1968), NovT 10(2/3):95-147, doi:10.1163/156853668X00084",
+    "C. E. Carlston & D. A. Norlin (1971), HTR 64(1):59-78, doi:10.1017/S0017816000018034; (1999) NovT 41:108-123",
+    "R. Morgenthaler (1971), Statistische Synopse (Gotthelf-Verlag)",
+    "P. Buneman (1971), The recovery of trees from measures of dissimilarity, Edinburgh Univ. Press, pp. 387-395",
+    "F. Neirynck (1974), The Minor Agreements",
+    "D. L. Mealand (1995), LLC 10(3):171-182, doi:10.1093/llc/10.3.171; (2011) NTS 57(4):483-507, doi:10.1017/S002868851100018X",
+    "A. J. M. Linmans (1998), LLC 13(1):1-13, doi:10.1093/llc/13.1.1",
+    "M. Goodacre (1998), Fatigue in the Synoptics, NTS 44(1):45-58, doi:10.1017/S0028688500016349",
+    "S. C. Carlson (2001), NTS; Synoptic Problem Website (2004+)",
+    "A. Abakuks (2006) JRSS-A 169(1):49-60; (2007) JRSS-A 170(3):841-850; (2012) JRSS-A 175(4):959-975; (2014) The Synoptic Problem and Statistics (CRC Press, ISBN 9781466572010)",
+    "S. Robert-Hayek, J. Istas, F. M. Rey (2023), CHR 2023, CEUR-WS Vol. 3558"
+  ],
+  "open_corpora_pinned": {
+    "primary": {
+      "name": "MorphGNT / SBLGNT",
+      "url": "https://github.com/morphgnt/sblgnt",
+      "text_license": "CC-BY 4.0 (M. W. Holmes / SBL)",
+      "morphology_license": "CC-BY-SA (J. Tauber)"
+    },
+    "edition_sensitivity_control": {
+      "name": "Nestle 1904 Greek New Testament",
+      "url": "https://github.com/biblicalhumanities/nestle1904",
+      "text_license": "Public Domain (E. Nestle 1904)"
+    },
+    "pericope_index": {
+      "name": "Aland Gospel Synopsis Pericope Reference Index",
+      "url": "https://github.com/cbop-dev/aland-gospel-synopsis",
+      "note": "Reference pericope boundaries only; Greek text sourced exclusively from open CC-BY / Public Domain corpora above."
+    }
+  },
+  "observables_and_falsification_rules": {
+    "bootstrap_resamples": 2000,
+    "seed": 20261219,
+    "alpha": 0.01,
+    "O1_tt_retention_coupling": {
+      "metric": "Log-odds ratio and mutual information of binary Markan lemma retention (I_Mt, I_Lk) across aligned TT pericopes, with pericope-block bootstrap and length-stratified Mantel-Haenszel control.",
+      "falsifies_strict_independent_2sh_if": "Mantel-Haenszel pooled odds ratio > 1.50 with block-bootstrap 99% CI lower bound > 1.15 across content lemmas (excluding top-40 function words)."
+    },
+    "O2_minor_agreements": {
+      "metric": "Rate of non-trivial Mt+Lk shared content lemmas absent from Mk within aligned TT pericopes vs pericope-shuffled independent-redaction null.",
+      "falsifies_strict_independent_2sh_if": "Observed non-trivial MA rate exceeds 99th percentile of independent-redaction null (z >= 3.0) AND persists across both SBLGNT and Nestle 1904 editions."
+    },
+    "O3_dt_verbatim_runs_and_order": {
+      "metric": "Distribution of maximal exact Greek lemma run lengths (p50, p90, max, fraction of DT tokens inside exact runs >= 6 lemmas) plus Kendall tau of parallel pericope order in DT vs TT.",
+      "falsifies_strict_oral_only_if": "DT contains >= 15 distinct pericopes with exact consecutive Greek lemma runs >= 8 tokens (p < 0.001 vs order-shuffled pericope null)."
+    },
+    "O4_redactional_bleed_register_controlled": {
+      "metric": "Out-of-pericope cross-validated cosine/log-odds redactional bleed score of Mt-unique (M) markers into Lk DT vs Lk-unique (L) markers into Mt DT, computed STRICTLY within matched discourse register strata (direct speech / sayings vs narrative; Linmans 1998 control).",
+      "discriminates": "Significant positive M->Lk_DT bleed over L->Mt_DT (99% CI > 0) favors FH/2GH/Augustinian; significant L->Mt_DT bleed over M->Lk_DT (99% CI > 0) favors MPH; null bleed in both directions (99% CI includes 0) is consistent with 2SH or register-driven clustering."
+    },
+    "O5_buneman_4point_conflict": {
+      "metric": "Normalized Buneman 4-point condition residual Delta = (s1 - s2) / s1 on Jensen-Shannon and cosine lemma-profile distance matrices over observed 4-tuples {Mt, Mk, Lk, Jn_outgroup} and pericope-stratified subcorpora, with pericope-block bootstrap 99% CI.",
+      "discriminates": "Delta significantly > 0 (99% CI lower bound > 0.02) detects non-treelike horizontal transfer / conflation / shared latent mixing; comparing tree-fit residuals across Mk-internal, Mt-internal, and Lk-internal quartets checks directional star vs reticulate structure."
+    },
+    "O6_confound_and_edition_audit": {
+      "mandatory_confounds_reported": [
+        "Linmans (1998) discourse-register shift (sayings vs narrative ratio in DT vs TT vs M vs L)",
+        "Common Septuagint (LXX) / shared Jewish-Greek lexical overlap",
+        "Scribal harmonization sensitivity (SBLGNT vs Nestle 1904 delta)",
+        "Pericope-boundary autocorrelation (all CIs via pericope-block bootstrap, never i.i.d. token assumptions)",
+        "Latent-source identifiability boundary (unobserved Q cannot be observed directly; only structural signatures of independence vs directional bleed are observable)"
+      ]
+    }
+  }
+}
