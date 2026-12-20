@@ -2,13 +2,83 @@
 
 **Scope: thank, replicate, falsify, label. Nothing else.**
 
-This repository provides a pre-registered, pure-stdlib quantitative philology harness for testing published source-dependency hypotheses on the Synoptic Gospels (Matthew, Mark, Luke, with John as outgroup) using open-license Koine Greek texts.
+---
 
-It makes **zero theological, historical-truth, or ideological claims**. Every published scholarly family is credited symmetrically and evaluated against identical mathematical observables, register controls, and pericope-block bootstrap nulls. All outputs are strictly numerical tables, confidence intervals, confound flags, and mechanical cell labels (`CONSISTENT_WITH_OBSERVABLE`, `DISFAVORED_BY_OBSERVABLE`, `UNDERDETERMINED_OR_CONFOUNDED`, `FALSIFIED_STRICT_VERSION`).
+## Plain-English Overview
+
+- **Who:** Maintained by Atlas 3D Support Solutions (`Atlas3DSS`) for computational philologists, biblical scholars, and statisticians who want an auditable, zero-dependency implementation of classical quantitative Synoptic Problem tests.
+- **What:** A pre-registered, pure Python standard-library harness (`synoptic_falsifier.py`) that evaluates seven published source-dependency hypothesis families for the Synoptic Gospels (Matthew, Mark, Luke, with John as outgroup) against six pre-registered mathematical observables (`O1`-`O6`). Outputs are strictly numerical tables, pericope-block bootstrap confidence intervals, confound flags, and mechanical cell labels (`CONSISTENT_WITH_OBSERVABLE`, `DISFAVORED_BY_OBSERVABLE`, `UNDERDETERMINED_OR_CONFOUNDED`, `FALSIFIED_STRICT_VERSION`).
+- **Where:** Runs locally on any standard CPU workstation using open-license Koine Greek corpora (`MorphGNT/SBLGNT` and `Nestle 1904`) and an Aland pericope alignment table. Frozen pre-registration and measured JSON outputs live under [`evidence/`](evidence/).
+- **When:** Pre-registration (`SYNOPTIC-Q-SUBSPACE-FALSIFIER-01`, v1.0.0) was locked before corpus evaluation on `2026-12-20T07:08:00Z` (`audit_weight = 0.0` for informal author prior). Measured results cover `B = 2000` resamples (`seed = 20261219`) across both Greek editions.
+- **Why:** Quantitative Synoptic studies often mix scoring choices, register confounds, or edition differences without pre-registered falsification criteria. Freezing thresholds before touching the Greek text and publishing every confound flag makes each hypothesis family testable on identical footing.
+- **What-Not:** This repository makes **zero theological, historical-truth, or ideological claims**. It does not redistribute copyrighted or upstream Greek text corpora, does not prove or disprove the historical existence of any lost document, and does not assert a single winning Synoptic solution.
 
 ---
 
-## Acknowledgments and Scholarly Lineage
+## Target System, Data Provenance & How to Reproduce
+
+### System Requirements
+
+| Component | Requirement |
+|---|---|
+| Operating System | Linux, macOS, or Windows (tested on Linux x86_64) |
+| Python | `>=3.10` (verified on Python `3.12.3`) |
+| Runtime Dependencies | None (pure Python standard library; see [`pyproject.toml`](pyproject.toml) and [`requirements.txt`](requirements.txt)) |
+| Hardware | Any single-core CPU; GPU not required (< 2 s for unit tests and synthetic calibration; < 30 s for `B = 2000` full-corpus runs) |
+
+### Data Provenance & Limitations
+
+No neural weights or learned training datasets are used. All computations run deterministically on external open-license Greek corpora (not redistributed in this repository; upstream file SHA-256 digests are pinned in [`evidence/synoptic_real_greek_results_01.json`](evidence/synoptic_real_greek_results_01.json)):
+
+- **Primary corpus:** MorphGNT / SBLGNT (`https://github.com/morphgnt/sblgnt`, text CC-BY 4.0, morphology CC-BY-SA): `61-Mt-morphgnt.txt`, `62-Mk-morphgnt.txt`, `63-Lk-morphgnt.txt`, `64-Jn-morphgnt.txt`.
+- **Edition-sensitivity control:** Nestle 1904 Greek New Testament (`https://github.com/biblicalhumanities/nestle1904`, Public Domain).
+- **Pericope alignment index:** Derived from the Aland Gospel Synopsis Pericope Reference Index (`https://github.com/cbop-dev/aland-gospel-synopsis`) formatted as a JSON list of `{id, mt, mk, lk}` verse ranges. The strict non-infancy benchmark uses `258` deduplicated non-infancy pericopes (`128` TT, `47` DT, `22` M-only, `37` L-only); the full all-Aland run is archived alongside it in [`evidence/synoptic_real_greek_results_01.json`](evidence/synoptic_real_greek_results_01.json).
+
+**Explicit Methodological Limitations:**
+1. **Latent-node identifiability:** Unobserved sources (such as Q or Proto-Mark) cannot be observed directly; only conditional retention coupling, exact lemma runs, directional vocabulary bleed, and 4-point dissimilarity residuals are measured.
+2. **O1 salience confound:** Mantel-Haenszel Markan retention coupling (`OR = 4.2889` on SBLGNT) does not separate direct Matthew-Luke copying from shared Markan narrative salience (targeted for a salience null in v1.1).
+3. **O2 harmonization confound:** Non-trivial Minor Agreements (`631` vs null `121.1`, `z = +40.61`) pool direct copying, Mark-Q overlap, and early scribal harmonization (targeted for harmonization stratification in v1.1).
+4. **O4 self-style confound:** Register-controlled `M - L` midpoint (`-0.1413`, `99% CI [-0.272, -0.015]`) reflects Lukan self-style (`Lk_DT = -0.210`; `M -> Lk` bleed absent) while `Mt_DT = -0.073` (`99% CI [-0.228, +0.067]`) straddles `0`. Balanced-N cross-author-only scoring is required in v1.1.
+5. **O5 tree-residual bound:** The Buneman 4-point residual 99% CI lower bound sits at `0.0001`, so tree conflict is statistically indistinguishable from near-zero under chapter-block resampling.
+6. **Shared background and autocorrelation:** Shared Septuagint (LXX) vocabulary is an unmodeled background source; pericope autocorrelation is controlled via pericope-block and chapter-block bootstrapping rather than i.i.d. token assumptions.
+
+### Install, Test, and Verify
+
+```bash
+# 1. Clone and optionally install in editable mode (zero third-party packages)
+git clone https://github.com/Atlas3DSS/synoptic-q-subspace-falsifier.git
+cd synoptic-q-subspace-falsifier
+python3 -m pip install -r requirements.txt
+python3 -m pip install --no-deps -e .
+
+# 2. Run offline unit tests and deterministic planted-truth calibration
+python3 -B -m unittest discover -s tests -v
+python3 -B synoptic_falsifier.py --smoke
+
+# 3. Verify tracked file SHA-256 checksums
+sha256sum -c provenance/SHA256SUMS.txt
+```
+
+### Run on Open-License Koine Greek Corpora
+
+After downloading `61-Mt-morphgnt.txt` through `64-Jn-morphgnt.txt` from MorphGNT/SBLGNT (or converted Nestle 1904) and preparing a pericope alignment JSON (`[{id, mt, mk, lk}, ...]`), execute:
+
+```bash
+python3 -B synoptic_falsifier.py \
+  --morphgnt-dir /path/to/sblgnt \
+  --synopsis-json /path/to/pericope_alignments.json \
+  --edition-label SBLGNT_MorphGNT \
+  --n-boot 2000 \
+  --seed 20261219 \
+  --out results_sblgnt.json
+```
+
+---
+
+## Technical Reference & Evidence Archive
+
+<details>
+<summary><strong>1. Acknowledgments and Scholarly Lineage (7 Hypothesis Families &amp; 11 Quantitative Benchmarks)</strong></summary>
 
 This harness builds directly on two centuries of philological and statistical work across all competing traditions of Synoptic scholarship:
 
@@ -35,9 +105,10 @@ Prior quantitative and computational benchmarks explicitly credited and replicat
 - A. Abakuks (2006) *JRSS-A* 169(1):49-60; (2007) *JRSS-A* 170(3):841-850; (2012) *JRSS-A* 175(4):959-975; (2014) *The Synoptic Problem and Statistics* (CRC Press, ISBN `9781466572010`)
 - S. Robert-Hayek, J. Istas, F. M. Rey (2023), *CHR 2023*, CEUR-WS Vol. 3558
 
----
+</details>
 
-## Pre-Registered Observables and Confound Guardrails
+<details>
+<summary><strong>2. Pre-Registered Observables and Confound Guardrails (O1-O6)</strong></summary>
 
 All thresholds and hypothesis mappings are frozen pre-data in [`evidence/PREREG_SYNOPTIC_Q_SUBSPACE_FALSIFIER_01.json`](evidence/PREREG_SYNOPTIC_Q_SUBSPACE_FALSIFIER_01.json). Under strict `author != auditor` separation, the project initiator's informal pre-data intuition is logged inside the pre-registration with **`audit_weight = 0.0`**.
 
@@ -48,13 +119,14 @@ All thresholds and hypothesis mappings are frozen pre-data in [`evidence/PREREG_
 5. **O5: Buneman (1971) 4-Point Tree-Additivity Residual.** Exact 4-point condition `Delta = (s1 - s2) / s1` over Jensen-Shannon content-lemma distances on `{Mt, Mk, Lk, Jn}` with chapter-block bootstrap `99% CI`.
 6. **O6: Confound & Edition Sensitivity Audit.** Mandatory reporting of register imbalance, function-word exclusion, pericope autocorrelation, unobserved-latent-node identifiability limits, and cross-edition stability (`MorphGNT/SBLGNT` CC-BY 4.0 vs `Nestle 1904` Public Domain).
 
----
+</details>
 
-## Measured Results on Open Koine Greek Corpora (SBLGNT + Nestle 1904)
+<details>
+<summary><strong>3. Measured Results on Open Koine Greek Corpora (SBLGNT + Nestle 1904, B=2000)</strong></summary>
 
 Bundled strictly as numerical outputs and mechanical cell labels in [`evidence/synoptic_real_greek_results_01.json`](evidence/synoptic_real_greek_results_01.json) (`sha256=944d7427`, `B=2000` pericope-block bootstrap/permutation resamples, `seed=20261219`, `258` deduplicated non-infancy Aland pericopes: `128` TT, `47` DT, `22` M-only, `37` L-only). No Greek corpus files are redistributed; upstream input SHA-256 hashes are recorded in the JSON.
 
-### Summary of Measured Observables (Non-Infancy Strict, `SBLGNT` vs `Nestle 1904`)
+#### Summary of Measured Observables (Non-Infancy Strict, `SBLGNT` vs `Nestle 1904`)
 
 | Observable | `SBLGNT` (`MorphGNT`) | `Nestle 1904` (PD) | Delta (`SBL - N1904`) | Confound / Methodological Note |
 |---|---:|---:|---:|---|
@@ -66,7 +138,7 @@ Bundled strictly as numerical outputs and mechanical cell labels in [`evidence/s
 | **O5: Buneman 4-point residual `Delta`** (`{Mt, Mk, Lk, Jn}`, `99% CI`) | `0.0349` (`[0.0001, 0.0529]`) | `0.0374` (`[0.0001, 0.0510]`) | `-0.0025` | Implied split `Mt\|Lk // Mk\|Jn` in `75.55%` of chapter bootstraps (`Mt\|Mk // Lk\|Jn` `23.05%`); CI lower bound sits on `0.0001`. |
 | **O6: Cross-edition label agreement** (`35` cells) | `35/35` identical | `35/35` identical | `0` flips | Edition choice (`SBLGNT` vs `Nestle 1904`) does not alter any cell label. |
 
-### Mechanical Pre-Registered Cell Labels (`35/35` Identical Across Both Editions)
+#### Mechanical Pre-Registered Cell Labels (`35/35` Identical Across Both Editions)
 
 | Hypothesis | `O1` TT Coupling | `O2` Minor Agrmts | `O3` DT Verbatim | `O4` Reg. Bleed | `O5` Buneman |
 |---|---|---|---|---|---|
@@ -80,38 +152,21 @@ Bundled strictly as numerical outputs and mechanical cell labels in [`evidence/s
 
 *(Abbreviated table labels map directly to the full schema strings in `evidence/synoptic_real_greek_results_01.json`. No theological or historical verdict is asserted; cells marked with explicit confound notes identify exact v1.1 falsification targets: Markan salience null for `O1`, harmonization stratification for `O2`, and balanced-N cross-author-only scoring for `O4`.)*
 
+</details>
+
+<details>
+<summary><strong>4. Repository Layout &amp; Artifact Inventory</strong></summary>
+
+- [`synoptic_falsifier.py`](synoptic_falsifier.py): Pure-stdlib CLI and statistical engine implementing observables `O1`-`O5`, mechanical labeling, and planted-truth smoke calibration.
+- [`tests/test_synoptic_falsifier.py`](tests/test_synoptic_falsifier.py): Offline `unittest` suite verifying Greek normalization, Buneman 4-point geometry, consecutive lemma runs, Kendall tau, verse-range expansion, register classification, and deterministic planted-truth separation.
+- [`evidence/PREREG_SYNOPTIC_Q_SUBSPACE_FALSIFIER_01.json`](evidence/PREREG_SYNOPTIC_Q_SUBSPACE_FALSIFIER_01.json): Pre-data locked study specification, hypothesis predictions, and falsification thresholds.
+- [`evidence/synoptic_real_greek_results_01.json`](evidence/synoptic_real_greek_results_01.json): Measured `B = 2000` results across `SBLGNT` (all-Aland and non-infancy strict) and `Nestle 1904` (non-infancy strict) with upstream SHA-256 digests.
+- [`provenance/SHA256SUMS.txt`](provenance/SHA256SUMS.txt): SHA-256 verification manifest covering all tracked repository files.
+- [`pyproject.toml`](pyproject.toml) / [`requirements.txt`](requirements.txt): Packaging metadata pinning `requires-python = ">=3.10"` and declaring zero third-party runtime dependencies.
+
+</details>
+
 ---
-
-## Deep Replication and Verification
-
-### 1. Run Unit Tests and Planted-Truth Calibration (Zero Dependencies)
-
-```bash
-python3 -m unittest discover -s tests -v
-python3 synoptic_falsifier.py --smoke
-```
-
-### 2. Run on Open-License Koine Greek Corpora
-
-Expected open-license inputs (not redistributed in this repository; fetch directly from upstream with full upstream attribution):
-- **MorphGNT / SBLGNT** (`https://github.com/morphgnt/sblgnt`, text CC-BY 4.0, morphology CC-BY-SA): `61-Mt-morphgnt.txt`, `62-Mk-morphgnt.txt`, `63-Lk-morphgnt.txt`, `64-Jn-morphgnt.txt`
-- **Edition sensitivity control**: Nestle 1904 Public Domain (`https://github.com/biblicalhumanities/nestle1904`)
-- **Pericope alignment index**: JSON list of `{id, mt, mk, lk}` verse ranges (e.g. derived from Aland pericope numbering)
-
-```bash
-python3 synoptic_falsifier.py \
-  --morphgnt-dir /path/to/sblgnt \
-  --synopsis-json /path/to/pericope_alignments.json \
-  --n-boot 2000 \
-  --seed 20261219 \
-  --out results_sblgnt.json
-```
-
-### 3. Verify Provenance Checksums
-
-```bash
-sha256sum -c provenance/SHA256SUMS.txt
-```
 
 ## License
 

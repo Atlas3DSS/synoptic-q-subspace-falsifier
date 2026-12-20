@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Synoptic Q Subspace Falsifier (S=0 Quantitative Philology Harness)
+"""Pre-registered quantitative philology harness for the Synoptic Problem.
 
 Policy: THANK -> REPLICATE -> FALSIFY -> LABEL -> SAY NOTHING ELSE.
 Zero theological or ideological claims. Pure Python standard library.
@@ -28,31 +27,33 @@ Posteriority/Wilke, Augustinian, Multi-Stage/Proto-Gospel, Oral/Memory):
 from __future__ import annotations
 
 import argparse
+from collections import Counter, defaultdict
 import hashlib
 import json
 import math
+from pathlib import Path
 import random
 import re
-import unicodedata
-from collections import Counter, defaultdict
-from pathlib import Path
 from typing import Any
+import unicodedata
 
 # Common Koine Greek function words (articles, conjunctions, particles,
 # basic prepositions, copula, core pronouns) excluded from content-lemma tests.
 GREEK_STOPWORDS: frozenset[str] = frozenset(
     {
         "ο", "η", "το", "και", "δε", "αυτος", "εν", "ειμι", "ου", "ουκ", "ουχ",
-        "εις", "οτι", "εγω", "συ", "ος", "γαρ", "μη", "επι", "εκ", "εξ", "προς",
-        "δια", "αλλα", "αλλ", "ουν", "ως", "περι", "απο", "μετα", "κατα", "υπο",
-        "παρα", "τις", "ουτος", "εκεινος", "πας", "ει", "εαν", "ινα", "τε",
-        "μεν", "νυν", "ουδε", "μηδε", "ηδη", "οτε", "οταν", "ωστε", "αν",
-        "καθως", "οσος", "εαυτου", "αλληλων", "υπερ", "συν", "προ",
+        "εις", "οτι", "εγω", "συ", "ος", "γαρ", "μη", "επι", "εκ", "εξ",
+        "προς", "δια", "αλλα", "αλλ", "ουν", "ως", "περι", "απο", "μετα",
+        "κατα", "υπο", "παρα", "τις", "ουτος", "εκεινος", "πας", "ει", "εαν",
+        "ινα", "τε", "μεν", "νυν", "ουδε", "μηδε", "ηδη", "οτε", "οταν",
+        "ωστε", "αν", "καθως", "οσος", "εαυτου", "αλληλων", "υπερ", "συν",
+        "προ",
     }
 )
 
 # High-frequency speech-introduction lemmas and 1st/2nd person indicators used
-# for register stratification (sayings / direct discourse vs narrative; Linmans 1998).
+# for register stratification (sayings / direct discourse vs narrative;
+# Linmans 1998).
 SPEECH_LEMMAS: frozenset[str] = frozenset(
     {
         "λεγω", "ειπον", "αποκρινομαι", "εγω", "συ", "υμεις", "ημεις",
@@ -62,7 +63,17 @@ SPEECH_LEMMAS: frozenset[str] = frozenset(
 
 
 def normalize_greek(text: str) -> str:
-    """Fold polytonic Greek to lowercase accent-stripped Unicode NFC base letters."""
+    """Fold polytonic Greek to accent-stripped lowercase NFC base letters.
+
+    Strips combining diacritics and punctuation, and folds final sigma
+    (U+03C2) to medial sigma (U+03C3) for exact lemma matching.
+
+    Args:
+        text: Raw Koine Greek token or phrase.
+
+    Returns:
+        Normalized lowercase Greek string with combining marks removed.
+    """
     decomposed = unicodedata.normalize("NFD", text.lower())
     stripped = "".join(
         ch for ch in decomposed
@@ -74,10 +85,21 @@ def normalize_greek(text: str) -> str:
 
 
 def parse_morphgnt_file(path: Path) -> dict[str, list[dict[str, str]]]:
-    """
-    Parse a MorphGNT SBLGNT file (e.g. 61-Mt-morphgnt.txt).
-    Columns: BBCCVV POS PARSE TEXT WORD NORM LEMMA
-    Returns mapping 'CC:VV' -> list of token dicts.
+    """Parse a 7-column MorphGNT text file into verse-keyed token lists.
+
+    Expected columns per non-empty line:
+    ``BBCCVV POS PARSE TEXT WORD NORM LEMMA``.
+
+    Args:
+        path: Filesystem path to a MorphGNT book file (for example,
+            ``61-Mt-morphgnt.txt``).
+
+    Returns:
+        Mapping from canonical ``"C:V"`` verse keys to ordered lists of token
+        dictionaries containing ``pos``, ``parse``, ``surface``, and ``lemma``.
+
+    Raises:
+        OSError: If ``path`` cannot be opened or read.
     """
     verses: dict[str, list[dict[str, str]]] = defaultdict(list)
     with path.open("r", encoding="utf-8") as fh:
@@ -107,9 +129,17 @@ def parse_morphgnt_file(path: Path) -> dict[str, list[dict[str, str]]]:
 
 
 def parse_verse_range(spec: str) -> list[str]:
-    """
-    Expand a reference string like '3:1-6' or '5:1-12; 5:13-16' or '12:1-13:2'
-    into canonical 'C:V' keys using chapter/verse bounds.
+    """Expand a chapter-verse reference string into canonical ``C:V`` keys.
+
+    Supports single verses (``"4:5"``), intra-chapter ranges (``"3:1-6"``),
+    cross-chapter ranges (``"12:1-13:2"``), and semicolon- or comma-delimited
+    lists (``"5:1-12; 5:13-16"``).
+
+    Args:
+        spec: Reference range specification string.
+
+    Returns:
+        Ordered list of ``"C:V"`` verse key strings.
     """
     out: list[str] = []
     if not spec:
@@ -147,6 +177,15 @@ def extract_lemmas(
     verses: dict[str, list[dict[str, str]]],
     ref_spec: str,
 ) -> list[dict[str, str]]:
+    """Collect ordered token records matching a verse-range specification.
+
+    Args:
+        verses: Mapping from ``"C:V"`` verse keys to token dictionaries.
+        ref_spec: Verse reference string parsed by :func:`parse_verse_range`.
+
+    Returns:
+        Flat list of token dictionaries present in ``verses`` for ``ref_spec``.
+    """
     tokens: list[dict[str, str]] = []
     for key in parse_verse_range(ref_spec):
         if key in verses:
@@ -155,10 +194,18 @@ def extract_lemmas(
 
 
 def classify_register(tokens: list[dict[str, str]]) -> str:
-    """
-    Classify a pericope as 'sayings_direct' vs 'narrative' using objective
-    morphological/lexical markers (1st/2nd person verb/pronoun share + speech
-    markers) to enforce the Linmans (1998) register control.
+    """Classify a pericope as direct speech or narrative for register control.
+
+    Uses objective morphological and lexical indicators (1st/2nd person tags
+    in column 0 of the MorphGNT parse code plus :data:`SPEECH_LEMMAS`) to
+    enforce the Linmans (1998) discourse-register control.
+
+    Args:
+        tokens: Sequence of token dictionaries from a pericope.
+
+    Returns:
+        ``"sayings_direct"`` if at least 8% of tokens carry direct-speech
+        indicators, otherwise ``"narrative"``.
     """
     if not tokens:
         return "narrative"
@@ -175,6 +222,14 @@ def classify_register(tokens: list[dict[str, str]]) -> str:
 
 
 def content_lemmas(tokens: list[dict[str, str]]) -> list[str]:
+    """Extract non-stopword normalized lemmas from a token sequence.
+
+    Args:
+        tokens: Sequence of token dictionaries containing ``"lemma"``.
+
+    Returns:
+        List of non-empty lemma strings excluding :data:`GREEK_STOPWORDS`.
+    """
     return [
         t["lemma"] for t in tokens
         if t.get("lemma") and t["lemma"] not in GREEK_STOPWORDS
@@ -182,13 +237,31 @@ def content_lemmas(tokens: list[dict[str, str]]) -> list[str]:
 
 
 def all_lemmas(tokens: list[dict[str, str]]) -> list[str]:
+    """Extract all non-empty normalized lemmas from a token sequence.
+
+    Args:
+        tokens: Sequence of token dictionaries containing ``"lemma"``.
+
+    Returns:
+        List of all non-empty lemma strings in token order.
+    """
     return [t["lemma"] for t in tokens if t.get("lemma")]
 
 
-def max_consecutive_lemma_run(seq_a: list[str], seq_b: list[str]) -> tuple[int, int]:
-    """
-    Compute (max_run_length, tokens_in_runs_ge_6) for exact consecutive lemma
-    substrings shared between seq_a and seq_b.
+def max_consecutive_lemma_run(
+    seq_a: list[str],
+    seq_b: list[str],
+) -> tuple[int, int]:
+    """Find the longest exact consecutive lemma match and long-run coverage.
+
+    Args:
+        seq_a: Ordered lemma sequence for the reference text.
+        seq_b: Ordered lemma sequence for the comparison text.
+
+    Returns:
+        Tuple ``(max_run_length, tokens_in_runs_ge_6)`` where the second
+        element counts distinct positions in ``seq_a`` covered by at least one
+        exact consecutive match of length ``>= 6``.
     """
     if not seq_a or not seq_b:
         return 0, 0
@@ -214,7 +287,16 @@ def max_consecutive_lemma_run(seq_a: list[str], seq_b: list[str]) -> tuple[int, 
 
 
 def kendall_tau(order_a: list[int], order_b: list[int]) -> float:
-    """Exact Kendall tau-a on two matched permutations/rank sequences."""
+    """Compute exact Kendall tau-a rank correlation on matched integer orders.
+
+    Args:
+        order_a: First sequence of ordinal positions.
+        order_b: Second sequence of ordinal positions of equal length.
+
+    Returns:
+        Kendall tau-a correlation in ``[-1.0, 1.0]``, or ``0.0`` when fewer
+        than two items are provided.
+    """
     n = len(order_a)
     if n < 2:
         return 0.0
@@ -233,8 +315,23 @@ def kendall_tau(order_a: list[int], order_b: list[int]) -> float:
     return (conc - disc) / denom if denom > 0 else 0.0
 
 
-def _table_or_mi(n11: int, n10: int, n01: int, n00: int) -> tuple[float, float]:
-    """Compute Haldane-corrected odds ratio and mutual information (bits)."""
+def _table_or_mi(
+    n11: int,
+    n10: int,
+    n01: int,
+    n00: int,
+) -> tuple[float, float]:
+    """Compute Haldane-corrected odds ratio and mutual information in bits.
+
+    Args:
+        n11: Joint presence count ``(Mt=1, Lk=1)``.
+        n10: Presence count ``(Mt=1, Lk=0)``.
+        n01: Presence count ``(Mt=0, Lk=1)``.
+        n00: Joint absence count ``(Mt=0, Lk=0)``.
+
+    Returns:
+        Tuple ``(odds_ratio, mutual_information_bits)``.
+    """
     odds_ratio = ((n11 + 0.5) * (n00 + 0.5)) / ((n10 + 0.5) * (n01 + 0.5))
     total = n11 + n10 + n01 + n00
     if total == 0:
@@ -242,7 +339,8 @@ def _table_or_mi(n11: int, n10: int, n01: int, n00: int) -> tuple[float, float]:
     mi = 0.0
     r1, r0 = n11 + n10, n01 + n00
     c1, c0 = n11 + n01, n10 + n00
-    for cell, r, c in ((n11, r1, c1), (n10, r1, c0), (n01, r0, c1), (n00, r0, c0)):
+    cells = ((n11, r1, c1), (n10, r1, c0), (n01, r0, c1), (n00, r0, c0))
+    for cell, r, c in cells:
         if cell > 0 and r > 0 and c > 0:
             p = cell / total
             mi += p * math.log2((cell * total) / (r * c))
@@ -254,10 +352,22 @@ def compute_o1_tt_retention_coupling(
     n_boot: int,
     seed: int,
 ) -> dict[str, Any]:
-    """
-    O1: Joint retention-omission of Markan content lemmas by Mt and Lk across
-    TT pericopes, with Mantel-Haenszel pooled odds ratio stratified by pericope
-    (controlling for pericope-level length/topic) and pericope-block bootstrap.
+    """Compute Observable O1: Triple-Tradition Markan lemma retention coupling.
+
+    Measures joint retention/omission of Markan content lemmas by Matthew and
+    Luke across Triple-Tradition (TT) pericopes using a pericope-stratified
+    Mantel-Haenszel pooled odds ratio, pooled odds ratio, mutual information,
+    and pericope-block bootstrap 99% confidence intervals.
+
+    Args:
+        tt_pericopes: List of TT pericope dicts containing ``mk``, ``mt``, and
+            ``lk`` token lists.
+        n_boot: Number of pericope-block bootstrap resamples.
+        seed: Base PRNG seed (offset internally by ``+101``).
+
+    Returns:
+        Dictionary with contingency counts, pooled and Mantel-Haenszel odds
+        ratios, mutual information (bits), and 99% bootstrap intervals.
     """
     per_p_tables: list[tuple[int, int, int, int]] = []
     tot11 = tot10 = tot01 = tot00 = 0
@@ -278,6 +388,15 @@ def compute_o1_tt_retention_coupling(
         tot00 += n00
 
     def _mh_or(tables: list[tuple[int, int, int, int]]) -> float:
+        """Compute the Mantel-Haenszel pooled odds ratio across 2x2 tables.
+
+        Args:
+            tables: Pericope-level ``(a, b, c, d)`` contingency tuples.
+
+        Returns:
+            Mantel-Haenszel pooled odds ratio, ``1.0`` if empty, or ``inf``
+            when the denominator is zero and the numerator is positive.
+        """
         num = 0.0
         den = 0.0
         for a, b, c, d in tables:
@@ -312,11 +431,21 @@ def compute_o1_tt_retention_coupling(
     boot_mi.sort()
 
     def _q(arr: list[float], q: float) -> float:
+        """Return the empirical quantile at fraction ``q`` from a sorted list.
+
+        Args:
+            arr: Pre-sorted list of floats.
+            q: Quantile position in ``[0.0, 1.0]``.
+
+        Returns:
+            Quantile value, or ``0.0`` if ``arr`` is empty.
+        """
         if not arr:
             return 0.0
         idx = min(len(arr) - 1, max(0, int(q * (len(arr) - 1))))
         return arr[idx]
 
+    mh_out = round(mh_or, 6) if math.isfinite(mh_or) else None
     return {
         "n_tt_pericopes": m,
         "contingency_mk_content_lemmas": {
@@ -326,10 +455,12 @@ def compute_o1_tt_retention_coupling(
             "mt0_lk0": tot00,
         },
         "pooled_odds_ratio": round(raw_or, 6),
-        "mantel_haenszel_odds_ratio": round(mh_or, 6) if math.isfinite(mh_or) else None,
-        "mh_or_ci99": [round(_q(boot_mh, 0.005), 6), round(_q(boot_mh, 0.995), 6)],
+        "mantel_haenszel_odds_ratio": mh_out,
+        "mh_or_ci99": [round(_q(boot_mh, 0.005), 6),
+                       round(_q(boot_mh, 0.995), 6)],
         "mutual_information_bits": round(raw_mi, 6),
-        "mi_ci99": [round(_q(boot_mi, 0.005), 6), round(_q(boot_mi, 0.995), 6)],
+        "mi_ci99": [round(_q(boot_mi, 0.005), 6),
+                    round(_q(boot_mi, 0.995), 6)],
     }
 
 
@@ -338,11 +469,22 @@ def compute_o2_minor_agreements(
     n_perm: int,
     seed: int,
 ) -> dict[str, Any]:
-    """
-    O2: Non-trivial Minor Agreements (Mt+Lk shared content lemmas absent from Mk)
-    compared against a pericope-permutation independent-redaction null (shuffling
-    Lk's non-Markan additions across TT pericopes preserves Lk's marginal lexicon
-    while destroying pericope-aligned Mt+Lk coupling).
+    """Compute Observable O2: Non-trivial Minor Agreements vs permutation null.
+
+    Counts shared Matthew+Luke content lemmas absent from Mark within aligned
+    TT pericopes and compares against a pericope-permutation null that
+    preserves Luke's marginal non-Markan vocabulary while breaking aligned
+    Matthew+Luke coupling.
+
+    Args:
+        tt_pericopes: List of TT pericope dicts containing ``mk``, ``mt``, and
+            ``lk`` token lists.
+        n_perm: Number of permutation iterations for the null distribution.
+        seed: Base PRNG seed (offset internally by ``+202``).
+
+    Returns:
+        Dictionary containing observed counts, rate per Markan content lemma,
+        null mean/p99, z-score, empirical p-value, and pericope incidence.
     """
     mt_non_mk: list[set[str]] = []
     lk_non_mk: list[set[str]] = []
@@ -368,7 +510,7 @@ def compute_o2_minor_agreements(
         idx = list(range(m))
         for _ in range(n_perm):
             rng.shuffle(idx)
-            # Derangement-like pairing where possible: avoid self-matches if m >= 2
+            # Derangement-like pairing where possible: avoid self-matches.
             tot = 0
             for i in range(m):
                 j = idx[i]
@@ -380,12 +522,18 @@ def compute_o2_minor_agreements(
         null_totals = [0]
 
     mean_null = sum(null_totals) / len(null_totals)
-    var_null = sum((x - mean_null) ** 2 for x in null_totals) / max(1, len(null_totals) - 1)
+    sq_err = sum((x - mean_null) ** 2 for x in null_totals)
+    var_null = sq_err / max(1, len(null_totals) - 1)
     std_null = math.sqrt(var_null)
-    z_score = (obs_total - mean_null) / std_null if std_null > 0 else (10.0 if obs_total > mean_null else 0.0)
-    p_val = (sum(1 for x in null_totals if x >= obs_total) + 1) / (len(null_totals) + 1)
+    if std_null > 0:
+        z_score = (obs_total - mean_null) / std_null
+    else:
+        z_score = 10.0 if obs_total > mean_null else 0.0
+    ge_count = sum(1 for x in null_totals if x >= obs_total)
+    p_val = (ge_count + 1) / (len(null_totals) + 1)
     null_sorted = sorted(null_totals)
-    p99_null = null_sorted[min(len(null_sorted) - 1, int(0.99 * (len(null_sorted) - 1)))]
+    p99_idx = min(len(null_sorted) - 1, int(0.99 * (len(null_sorted) - 1)))
+    p99_null = null_sorted[p99_idx]
 
     return {
         "n_tt_pericopes": m,
@@ -405,12 +553,32 @@ def compute_o3_dt_verbatim_and_order(
     n_perm: int,
     seed: int,
 ) -> dict[str, Any]:
-    """
-    O3: Maximal exact Greek lemma run-length distribution in DT vs TT, plus
-    Kendall-tau parallel pericope-order correlation in DT vs TT, plus shuffled
-    token-order null for long exact runs (>= 8 consecutive lemmas).
+    """Compute Observable O3: Double-Tradition verbatim runs and order.
+
+    Summarizes maximal exact consecutive Greek lemma run lengths and
+    Kendall-tau parallel pericope-order correlation in Double Tradition (DT)
+    versus Triple Tradition (TT), and tests DT runs of length ``>= 8`` against
+    a within-pericope token-order permutation null.
+
+    Args:
+        dt_pericopes: List of DT pericope dicts containing ``mt`` and ``lk``.
+        tt_pericopes: List of TT pericope dicts containing ``mt`` and ``lk``.
+        n_perm: Number of shuffled-order null iterations.
+        seed: Base PRNG seed (offset internally by ``+303``).
+
+    Returns:
+        Dictionary with ``double_tradition`` and ``triple_tradition_mt_lk``
+        summary statistics and shuffled-order p-value for ``>= 8`` runs.
     """
     def _summarize(pericopes: list[dict[str, Any]]) -> dict[str, Any]:
+        """Compute exact-run quantiles and Kendall tau for a pericope stratum.
+
+        Args:
+            pericopes: Pericope dictionaries with ``mt`` and ``lk`` tokens.
+
+        Returns:
+            Summary metrics dictionary for the provided pericope list.
+        """
         max_runs: list[int] = []
         tot_toks = 0
         ge6_toks = 0
@@ -430,28 +598,43 @@ def compute_o3_dt_verbatim_and_order(
                 mt_ranks.append(int(p["mt_order"]))
                 lk_ranks.append(int(p["lk_order"]))
         sr = sorted(max_runs)
+
         def _pct(q: float) -> int:
+            """Return the empirical integer quantile at fraction ``q``.
+
+            Args:
+                q: Quantile position in ``[0.0, 1.0]``.
+
+            Returns:
+                Selected run length, or ``0`` if no pericopes exist.
+            """
             if not sr:
                 return 0
             return sr[min(len(sr) - 1, int(q * (len(sr) - 1)))]
+
         return {
             "n_pericopes": len(pericopes),
             "max_run_p50": _pct(0.50),
             "max_run_p90": _pct(0.90),
             "max_run_max": sr[-1] if sr else 0,
             "pericopes_with_run_ge_8": ge8_pericopes,
-            "frac_mt_lemmas_in_runs_ge_6": round(ge6_toks / max(1, tot_toks), 6),
-            "pericope_order_kendall_tau": round(kendall_tau(mt_ranks, lk_ranks), 6),
+            "frac_mt_lemmas_in_runs_ge_6": round(
+                ge6_toks / max(1, tot_toks), 6
+            ),
+            "pericope_order_kendall_tau": round(
+                kendall_tau(mt_ranks, lk_ranks), 6
+            ),
         }
 
     dt_stats = _summarize(dt_pericopes)
     tt_stats = _summarize(tt_pericopes)
 
-    # Shuffled-order null inside each DT pericope (preserves exact shared vocabulary
-    # while destroying exact word-order copying).
+    # Shuffled-order null inside each DT pericope preserves exact shared
+    # vocabulary while destroying exact word-order copying.
     rng = random.Random(seed + 303)
     null_ge8: list[int] = []
-    dt_pairs = [(all_lemmas(p["mt"]), all_lemmas(p["lk"])) for p in dt_pericopes]
+    dt_pairs = [(all_lemmas(p["mt"]), all_lemmas(p["lk"]))
+                for p in dt_pericopes]
     n_null = max(1, n_perm)
     for _ in range(n_null):
         c = 0
@@ -462,8 +645,12 @@ def compute_o3_dt_verbatim_and_order(
             if mr >= 8:
                 c += 1
         null_ge8.append(c)
-    p_ge8 = (sum(1 for x in null_ge8 if x >= dt_stats["pericopes_with_run_ge_8"]) + 1) / (len(null_ge8) + 1)
-    dt_stats["null_mean_pericopes_run_ge_8"] = round(sum(null_ge8) / max(1, len(null_ge8)), 4)
+    obs_ge8 = dt_stats["pericopes_with_run_ge_8"]
+    ge8_hits = sum(1 for x in null_ge8 if x >= obs_ge8)
+    p_ge8 = (ge8_hits + 1) / (len(null_ge8) + 1)
+    dt_stats["null_mean_pericopes_run_ge_8"] = round(
+        sum(null_ge8) / max(1, len(null_ge8)), 4
+    )
     dt_stats["run_ge_8_empirical_p_value"] = round(p_ge8, 6)
 
     return {"double_tradition": dt_stats, "triple_tradition_mt_lk": tt_stats}
@@ -476,18 +663,42 @@ def compute_o4_redactional_bleed_register_controlled(
     n_boot: int,
     seed: int,
 ) -> dict[str, Any]:
+    """Compute Observable O4: Register-controlled redactional vocabulary bleed.
+
+    Enforces the Linmans (1998) discourse-register control by evaluating
+    ``sayings_direct`` and ``narrative`` strata independently:
+      1. Build a smoothed log-odds profile separating Mt-unique (M) from
+         Lk-unique (L) pericopes within the same register (positive scores
+         indicate Mt-distinctive lemmas; negative indicate Lk-distinctive).
+      2. Score Luke DT and Matthew DT pericopes in that register.
+      3. Report per-stratum means, pooled register-controlled means with
+         pericope-block bootstrap 99% CIs, and register composition fractions.
+
+    Args:
+        m_pericopes: Matthew-only (M) pericope dictionaries.
+        l_pericopes: Luke-only (L) pericope dictionaries.
+        dt_pericopes: Double-Tradition (DT) pericope dictionaries.
+        n_boot: Number of bootstrap resamples for 99% confidence intervals.
+        seed: Base PRNG seed (offset internally by ``+404``).
+
+    Returns:
+        Dictionary containing ``strata``, ``register_controlled_summary``, and
+        ``register_composition_confound_check``.
     """
-    O4: Register-controlled redactional vocabulary bleed (Linmans 1998 control).
-    Within each discourse register stratum ('sayings_direct', 'narrative'):
-      1. Build smoothed log-odds redactional profile separating Mt-unique (M)
-         from Lk-unique (L) pericopes of THAT SAME REGISTER.
-         score(w) > 0 => Mt-distinctive; score(w) < 0 => Lk-distinctive.
-      2. Score Lk DT pericopes of that register (positive shift => M->Lk_DT bleed)
-         and Mt DT pericopes of that register (negative shift => L->Mt_DT bleed).
-      3. Report both raw and register-stratified bleed asymmetry with pericope-block
-         bootstrap 99% CIs.
-    """
-    def _build_log_odds(pos_docs: list[list[str]], neg_docs: list[list[str]]) -> dict[str, float]:
+    def _build_log_odds(
+        pos_docs: list[list[str]],
+        neg_docs: list[list[str]],
+    ) -> dict[str, float]:
+        """Estimate add-0.5 smoothed log-odds weights separating two corpora.
+
+        Args:
+            pos_docs: Tokenized content-lemma documents for the positive class.
+            neg_docs: Tokenized content-lemma documents for the negative class.
+
+        Returns:
+            Mapping from lemma to log-odds weight for lemmas occurring at
+            least twice across both document sets.
+        """
         cp = Counter(w for d in pos_docs for w in d)
         cn = Counter(w for d in neg_docs for w in d)
         vocab = set(cp) | set(cn)
@@ -499,12 +710,21 @@ def compute_o4_redactional_bleed_register_controlled(
         for w in vocab:
             p_pos = (cp[w] + 0.5) / tp
             p_neg = (cn[w] + 0.5) / tn
-            # Weight by log-odds; downweight hapax noise via frequency gate
+            # Downweight hapax noise via a minimum combined frequency gate.
             if cp[w] + cn[w] >= 2:
                 weights[w] = math.log(p_pos / p_neg)
         return weights
 
     def _score_doc(words: list[str], weights: dict[str, float]) -> float:
+        """Compute mean log-odds score over scored lemmas in a document.
+
+        Args:
+            words: List of content lemmas for a single pericope.
+            weights: Log-odds weight dictionary from :func:`_build_log_odds`.
+
+        Returns:
+            Mean weight over matched lemmas, or ``0.0`` if none match.
+        """
         vals = [weights[w] for w in words if w in weights]
         return sum(vals) / len(vals) if vals else 0.0
 
@@ -514,9 +734,21 @@ def compute_o4_redactional_bleed_register_controlled(
     mt_dt_scores_all: list[float] = []
 
     for reg in ("sayings_direct", "narrative"):
-        m_docs = [content_lemmas(p["mt"]) for p in m_pericopes if classify_register(p["mt"]) == reg]
-        l_docs = [content_lemmas(p["lk"]) for p in l_pericopes if classify_register(p["lk"]) == reg]
-        dt_reg = [p for p in dt_pericopes if classify_register(p["mt"]) == reg or classify_register(p["lk"]) == reg]
+        m_docs = [
+            content_lemmas(p["mt"])
+            for p in m_pericopes
+            if classify_register(p["mt"]) == reg
+        ]
+        l_docs = [
+            content_lemmas(p["lk"])
+            for p in l_pericopes
+            if classify_register(p["lk"]) == reg
+        ]
+        dt_reg = [
+            p for p in dt_pericopes
+            if classify_register(p["mt"]) == reg
+            or classify_register(p["lk"]) == reg
+        ]
         if not m_docs or not l_docs or not dt_reg:
             strata_results[reg] = {
                 "n_m": len(m_docs),
@@ -526,17 +758,16 @@ def compute_o4_redactional_bleed_register_controlled(
             }
             continue
         weights = _build_log_odds(m_docs, l_docs)
-        # In-stratum LOO sanity check on M vs L separability
         m_scores = [_score_doc(d, weights) for d in m_docs]
         l_scores = [_score_doc(d, weights) for d in l_docs]
-        mt_dt_s = [_score_doc(content_lemmas(p["mt"]), weights) for p in dt_reg]
-        lk_dt_s = [_score_doc(content_lemmas(p["lk"]), weights) for p in dt_reg]
+        mt_dt_s = [_score_doc(content_lemmas(p["mt"]), weights)
+                   for p in dt_reg]
+        lk_dt_s = [_score_doc(content_lemmas(p["lk"]), weights)
+                   for p in dt_reg]
         # Asymmetric bleed index:
         #   lk_dt_s > 0 => Lk DT leans toward M (favors FH / 2GH)
         #   mt_dt_s < 0 => Mt DT leans toward L (favors MPH)
-        #   mean_pair = (lk_dt_s + mt_dt_s) / 2:
-        #     positive => overall DT pulled toward M-side relative to M/L midpoint
-        #     negative => overall DT pulled toward L-side relative to M/L midpoint
+        #   pair_mid = (mt_dt_s + lk_dt_s) / 2 measures midpoint shift.
         pair_mid = [(a + b) * 0.5 for a, b in zip(mt_dt_s, lk_dt_s)]
         paired_asymmetry_samples.extend(pair_mid)
         lk_dt_scores_all.extend(lk_dt_s)
@@ -549,23 +780,52 @@ def compute_o4_redactional_bleed_register_controlled(
             "l_ref_mean": round(sum(l_scores) / len(l_scores), 6),
             "mt_dt_mean": round(sum(mt_dt_s) / len(mt_dt_s), 6),
             "lk_dt_mean": round(sum(lk_dt_s) / len(lk_dt_s), 6),
-            "dt_midpoint_shift_M_minus_L": round(sum(pair_mid) / len(pair_mid), 6),
+            "dt_midpoint_shift_M_minus_L": round(
+                sum(pair_mid) / len(pair_mid), 6
+            ),
         }
 
     rng = random.Random(seed + 404)
+
     def _boot_ci99(vals: list[float]) -> list[float]:
+        """Compute a nonparametric bootstrap 99% confidence interval of means.
+
+        Args:
+            vals: Pericope-level score samples.
+
+        Returns:
+            Two-element list ``[lo, hi]`` rounded to 6 decimal places.
+        """
         if not vals:
             return [0.0, 0.0]
         n = len(vals)
-        means = sorted(sum(vals[rng.randrange(n)] for _ in range(n)) / n for _ in range(n_boot))
+        means = sorted(
+            sum(vals[rng.randrange(n)] for _ in range(n)) / n
+            for _ in range(n_boot)
+        )
         return [
             round(means[int(0.005 * (len(means) - 1))], 6),
             round(means[int(0.995 * (len(means) - 1))], 6),
         ]
 
-    mean_mid = sum(paired_asymmetry_samples) / max(1, len(paired_asymmetry_samples))
+    mean_mid = (
+        sum(paired_asymmetry_samples) / max(1, len(paired_asymmetry_samples))
+    )
     mean_lk = sum(lk_dt_scores_all) / max(1, len(lk_dt_scores_all))
     mean_mt = sum(mt_dt_scores_all) / max(1, len(mt_dt_scores_all))
+
+    m_sayings = sum(
+        1 for p in m_pericopes
+        if classify_register(p["mt"]) == "sayings_direct"
+    )
+    l_sayings = sum(
+        1 for p in l_pericopes
+        if classify_register(p["lk"]) == "sayings_direct"
+    )
+    dt_sayings = sum(
+        1 for p in dt_pericopes
+        if classify_register(p["mt"]) == "sayings_direct"
+    )
 
     return {
         "strata": strata_results,
@@ -579,27 +839,26 @@ def compute_o4_redactional_bleed_register_controlled(
             "dt_midpoint_ci99": _boot_ci99(paired_asymmetry_samples),
         },
         "register_composition_confound_check": {
-            "m_sayings_frac": round(
-                sum(1 for p in m_pericopes if classify_register(p["mt"]) == "sayings_direct")
-                / max(1, len(m_pericopes)),
-                4,
-            ),
-            "l_sayings_frac": round(
-                sum(1 for p in l_pericopes if classify_register(p["lk"]) == "sayings_direct")
-                / max(1, len(l_pericopes)),
-                4,
-            ),
+            "m_sayings_frac": round(m_sayings / max(1, len(m_pericopes)), 4),
+            "l_sayings_frac": round(l_sayings / max(1, len(l_pericopes)), 4),
             "dt_sayings_frac": round(
-                sum(1 for p in dt_pericopes if classify_register(p["mt"]) == "sayings_direct")
-                / max(1, len(dt_pericopes)),
-                4,
+                dt_sayings / max(1, len(dt_pericopes)), 4
             ),
         },
     }
 
 
 def jensen_shannon_distance(ca: Counter[str], cb: Counter[str]) -> float:
-    """Square-root Jensen-Shannon divergence (true metric in [0, 1] with base-2 log)."""
+    """Compute square-root base-2 Jensen-Shannon divergence between counters.
+
+    Args:
+        ca: Term frequency counter for corpus A.
+        cb: Term frequency counter for corpus B.
+
+    Returns:
+        True metric distance in ``[0.0, 1.0]`` (returns ``1.0`` if either
+        counter is empty).
+    """
     vocab = set(ca) | set(cb)
     ta = sum(ca.values())
     tb = sum(cb.values())
@@ -617,20 +876,44 @@ def jensen_shannon_distance(ca: Counter[str], cb: Counter[str]) -> float:
     return math.sqrt(max(0.0, jsd))
 
 
-def buneman_4point(dist: dict[tuple[str, str], float], taxa: tuple[str, str, str, str]) -> dict[str, Any]:
-    """
-    Exact Buneman (1971) 4-point condition for 4 taxa (a, b, c, d):
-      s_ab_cd = d(a,b) + d(c,d)
-      s_ac_bd = d(a,c) + d(b,d)
-      s_ad_bc = d(a,d) + d(b,c)
-    For an exact additive tree metric, the two largest sums are equal (s1 == s2),
-    and the smallest sum s3 identifies the internal split.
-    Normalized tree-conflict residual: Delta = (s1 - s2) / s1.
-    Normalized split support:          Support = (s2 - s3) / s1.
+def buneman_4point(
+    dist: dict[tuple[str, str], float],
+    taxa: tuple[str, str, str, str],
+) -> dict[str, Any]:
+    """Evaluate the exact Buneman (1971) 4-point condition for four taxa.
+
+    Computes the three pairwise distance sums ``s_ab_cd``, ``s_ac_bd``, and
+    ``s_ad_bc``. For an exact additive tree metric, the two largest sums are
+    equal (``s1 == s2``) and the smallest sum ``s3`` identifies the internal
+    split. Returns normalized residual ``Delta = (s1 - s2) / s1`` and split
+    support ``Support = (s2 - s3) / s1``.
+
+    Args:
+        dist: Symmetric pairwise distance mapping keyed by ``(x, y)`` tuples.
+        taxa: Ordered 4-tuple of taxon labels ``(a, b, c, d)``.
+
+    Returns:
+        Dictionary containing sorted sums, ``implied_split``,
+        ``buneman_delta``, and ``split_support``.
+
+    Raises:
+        KeyError: If any required pairwise taxon distance is absent from
+            ``dist``.
     """
     a, b, c, d = taxa
+
     def _d(x: str, y: str) -> float:
+        """Look up symmetric pairwise distance between taxa ``x`` and ``y``.
+
+        Args:
+            x: First taxon name.
+            y: Second taxon name.
+
+        Returns:
+            Pairwise distance value from ``dist``.
+        """
         return dist[(x, y)] if (x, y) in dist else dist[(y, x)]
+
     pairs = [
         (f"{a}|{b} // {c}|{d}", _d(a, b) + _d(c, d)),
         (f"{a}|{c} // {b}|{d}", _d(a, c) + _d(b, d)),
@@ -642,7 +925,9 @@ def buneman_4point(dist: dict[tuple[str, str], float], taxa: tuple[str, str, str
     support = (s2 - s3) / s1 if s1 > 0 else 0.0
     return {
         "taxa": list(taxa),
-        "sums_sorted_desc": [{"split": k, "sum": round(v, 6)} for k, v in pairs],
+        "sums_sorted_desc": [
+            {"split": k, "sum": round(v, 6)} for k, v in pairs
+        ],
         "implied_split": pairs[2][0],
         "buneman_delta": round(delta, 6),
         "split_support": round(support, 6),
@@ -654,12 +939,35 @@ def compute_o5_buneman_4point(
     n_boot: int,
     seed: int,
 ) -> dict[str, Any]:
-    """
-    O5: Compute exact Buneman 4-point residual on {Mt, Mk, Lk, Jn} using
-    block-resampled content-lemma frequency profiles (Jensen-Shannon metric).
+    """Compute Observable O5: Buneman 4-point residual on ``{Mt, Mk, Lk, Jn}``.
+
+    Computes pairwise Jensen-Shannon distances over content-lemma counts and
+    estimates a chapter-block bootstrap 99% CI for the normalized Buneman
+    tree-conflict residual and split vote fractions.
+
+    Args:
+        gospel_blocks: Mapping from taxon label (``"Mt"``, ``"Mk"``, ``"Lk"``,
+            ``"Jn"``) to lists of block-level content-lemma counters.
+        n_boot: Number of block-bootstrap iterations.
+        seed: Base PRNG seed (offset internally by ``+505``).
+
+    Returns:
+        Dictionary with pairwise Jensen-Shannon distances, point estimate,
+        99% CI for ``buneman_delta``, and bootstrap split vote fractions.
     """
     taxa = ("Mt", "Mk", "Lk", "Jn")
-    def _from_counters(counts: dict[str, Counter[str]]) -> tuple[dict[tuple[str, str], float], dict[str, Any]]:
+
+    def _from_counters(
+        counts: dict[str, Counter[str]],
+    ) -> tuple[dict[tuple[str, str], float], dict[str, Any]]:
+        """Build the pairwise Jensen-Shannon matrix and Buneman summary.
+
+        Args:
+            counts: Mapping from each taxon name to its pooled lemma counter.
+
+        Returns:
+            Tuple ``(dist_matrix, buneman_result)``.
+        """
         dist: dict[tuple[str, str], float] = {}
         for i in range(4):
             for j in range(i + 1, 4):
@@ -692,25 +1000,54 @@ def compute_o5_buneman_4point(
         round(deltas[int(0.995 * (len(deltas) - 1))], 6),
     ]
     return {
-        "pairwise_js_distance": {f"{a}_{b}": round(v, 6) for (a, b), v in dist_mat.items()},
+        "pairwise_js_distance": {
+            f"{a}_{b}": round(v, 6) for (a, b), v in dist_mat.items()
+        },
         "point_estimate": point_est,
         "buneman_delta_ci99": ci99,
         "bootstrap_split_vote_fracs": {
-            k: round(v / max(1, n_boot), 4) for k, v in split_votes.most_common()
+            k: round(v / max(1, n_boot), 4)
+            for k, v in split_votes.most_common()
         },
     }
 
 
-def evaluate_hypothesis_labels(o1: dict[str, Any], o2: dict[str, Any], o3: dict[str, Any], o4: dict[str, Any], o5: dict[str, Any]) -> dict[str, dict[str, str]]:
+def evaluate_hypothesis_labels(
+    o1: dict[str, Any],
+    o2: dict[str, Any],
+    o3: dict[str, Any],
+    o4: dict[str, Any],
+    o5: dict[str, Any],
+) -> dict[str, dict[str, str]]:
+    """Assign mechanical pre-registered cell labels for 7 hypotheses x O1-O5.
+
+    Applies frozen pre-registration decision thresholds without editorial or
+    theological interpretation. Allowed labels are
+    ``CONSISTENT_WITH_OBSERVABLE``, ``DISFAVORED_BY_OBSERVABLE``,
+    ``UNDERDETERMINED_OR_CONFOUNDED``, and ``FALSIFIED_STRICT_VERSION``.
+
+    Args:
+        o1: Result dict from :func:`compute_o1_tt_retention_coupling`.
+        o2: Result dict from :func:`compute_o2_minor_agreements`.
+        o3: Result dict from :func:`compute_o3_dt_verbatim_and_order`.
+        o4: Result dict from
+            :func:`compute_o4_redactional_bleed_register_controlled`.
+        o5: Result dict from :func:`compute_o5_buneman_4point`.
+
+    Returns:
+        Nested mapping ``{hypothesis_id: {observable_key: label}}`` covering
+        all 35 hypothesis-by-observable cells.
     """
-    Strictly mechanical, pre-registered label assignment per hypothesis x observable.
-    No theological or editorial statements.
-    """
+    cons = "CONSISTENT_WITH_OBSERVABLE"
+    disf = "DISFAVORED_BY_OBSERVABLE"
+    undt = "UNDERDETERMINED_OR_CONFOUNDED"
+    fals = "FALSIFIED_STRICT_VERSION"
+
     mh_low = o1["mh_or_ci99"][0]
     mh_val = o1["mantel_haenszel_odds_ratio"] or 1.0
-    tt_coupled = (mh_val > 1.50 and mh_low > 1.15)
+    tt_coupled = mh_val > 1.50 and mh_low > 1.15
 
-    ma_elevated = (o2["z_score"] >= 3.0 and o2["empirical_p_value"] < 0.01)
+    ma_elevated = o2["z_score"] >= 3.0 and o2["empirical_p_value"] < 0.01
 
     dt_runs = o3["double_tradition"]
     oral_strict_falsified = (
@@ -726,69 +1063,100 @@ def evaluate_hypothesis_labels(o1: dict[str, Any], o2: dict[str, Any], o3: dict[
     b_lo = o5["buneman_delta_ci99"][0]
     reticulate = b_lo > 0.02
 
+    fh_o4 = cons if m_bleed_pos else (disf if l_bleed_neg else undt)
+    mph_o4 = cons if l_bleed_neg else (disf if m_bleed_pos else undt)
+
     return {
         "H1_2SH_4DH": {
-            "O1_tt_retention_coupling": "FALSIFIED_STRICT_VERSION" if tt_coupled else "CONSISTENT_WITH_OBSERVABLE",
-            "O2_minor_agreements": "FALSIFIED_STRICT_VERSION" if ma_elevated else "CONSISTENT_WITH_OBSERVABLE",
-            "O3_dt_verbatim_runs": "CONSISTENT_WITH_OBSERVABLE" if oral_strict_falsified else "UNDERDETERMINED_OR_CONFOUNDED",
-            "O4_redactional_bleed": "DISFAVORED_BY_OBSERVABLE" if (m_bleed_pos or l_bleed_neg) else "CONSISTENT_WITH_OBSERVABLE",
-            "O5_buneman_4point": "UNDERDETERMINED_OR_CONFOUNDED" if reticulate else "CONSISTENT_WITH_OBSERVABLE",
+            "O1_tt_retention_coupling": fals if tt_coupled else cons,
+            "O2_minor_agreements": fals if ma_elevated else cons,
+            "O3_dt_verbatim_runs": cons if oral_strict_falsified else undt,
+            "O4_redactional_bleed": (
+                disf if (m_bleed_pos or l_bleed_neg) else cons
+            ),
+            "O5_buneman_4point": undt if reticulate else cons,
         },
         "H2_FARRER_GOULDER_GOODACRE": {
-            "O1_tt_retention_coupling": "CONSISTENT_WITH_OBSERVABLE" if tt_coupled else "DISFAVORED_BY_OBSERVABLE",
-            "O2_minor_agreements": "CONSISTENT_WITH_OBSERVABLE" if ma_elevated else "DISFAVORED_BY_OBSERVABLE",
-            "O3_dt_verbatim_runs": "CONSISTENT_WITH_OBSERVABLE" if oral_strict_falsified else "UNDERDETERMINED_OR_CONFOUNDED",
-            "O4_redactional_bleed": "CONSISTENT_WITH_OBSERVABLE" if m_bleed_pos else ("DISFAVORED_BY_OBSERVABLE" if l_bleed_neg else "UNDERDETERMINED_OR_CONFOUNDED"),
-            "O5_buneman_4point": "CONSISTENT_WITH_OBSERVABLE" if reticulate else "UNDERDETERMINED_OR_CONFOUNDED",
+            "O1_tt_retention_coupling": cons if tt_coupled else disf,
+            "O2_minor_agreements": cons if ma_elevated else disf,
+            "O3_dt_verbatim_runs": cons if oral_strict_falsified else undt,
+            "O4_redactional_bleed": fh_o4,
+            "O5_buneman_4point": cons if reticulate else undt,
         },
         "H3_TWO_GOSPEL_GRIESBACH": {
-            "O1_tt_retention_coupling": "CONSISTENT_WITH_OBSERVABLE" if tt_coupled else "DISFAVORED_BY_OBSERVABLE",
-            "O2_minor_agreements": "CONSISTENT_WITH_OBSERVABLE" if ma_elevated else "DISFAVORED_BY_OBSERVABLE",
-            "O3_dt_verbatim_runs": "CONSISTENT_WITH_OBSERVABLE" if oral_strict_falsified else "UNDERDETERMINED_OR_CONFOUNDED",
-            "O4_redactional_bleed": "CONSISTENT_WITH_OBSERVABLE" if m_bleed_pos else "UNDERDETERMINED_OR_CONFOUNDED",
-            "O5_buneman_4point": "CONSISTENT_WITH_OBSERVABLE" if reticulate else "DISFAVORED_BY_OBSERVABLE",
+            "O1_tt_retention_coupling": cons if tt_coupled else disf,
+            "O2_minor_agreements": cons if ma_elevated else disf,
+            "O3_dt_verbatim_runs": cons if oral_strict_falsified else undt,
+            "O4_redactional_bleed": cons if m_bleed_pos else undt,
+            "O5_buneman_4point": cons if reticulate else disf,
         },
         "H4_MATTHEAN_POSTERIORITY": {
-            "O1_tt_retention_coupling": "CONSISTENT_WITH_OBSERVABLE" if tt_coupled else "DISFAVORED_BY_OBSERVABLE",
-            "O2_minor_agreements": "CONSISTENT_WITH_OBSERVABLE" if ma_elevated else "DISFAVORED_BY_OBSERVABLE",
-            "O3_dt_verbatim_runs": "CONSISTENT_WITH_OBSERVABLE" if oral_strict_falsified else "UNDERDETERMINED_OR_CONFOUNDED",
-            "O4_redactional_bleed": "CONSISTENT_WITH_OBSERVABLE" if l_bleed_neg else ("DISFAVORED_BY_OBSERVABLE" if m_bleed_pos else "UNDERDETERMINED_OR_CONFOUNDED"),
-            "O5_buneman_4point": "CONSISTENT_WITH_OBSERVABLE" if reticulate else "UNDERDETERMINED_OR_CONFOUNDED",
+            "O1_tt_retention_coupling": cons if tt_coupled else disf,
+            "O2_minor_agreements": cons if ma_elevated else disf,
+            "O3_dt_verbatim_runs": cons if oral_strict_falsified else undt,
+            "O4_redactional_bleed": mph_o4,
+            "O5_buneman_4point": cons if reticulate else undt,
         },
         "H5_AUGUSTINIAN": {
-            "O1_tt_retention_coupling": "CONSISTENT_WITH_OBSERVABLE" if tt_coupled else "DISFAVORED_BY_OBSERVABLE",
-            "O2_minor_agreements": "CONSISTENT_WITH_OBSERVABLE" if ma_elevated else "DISFAVORED_BY_OBSERVABLE",
-            "O3_dt_verbatim_runs": "CONSISTENT_WITH_OBSERVABLE" if oral_strict_falsified else "UNDERDETERMINED_OR_CONFOUNDED",
-            "O4_redactional_bleed": "CONSISTENT_WITH_OBSERVABLE" if m_bleed_pos else "UNDERDETERMINED_OR_CONFOUNDED",
-            "O5_buneman_4point": "UNDERDETERMINED_OR_CONFOUNDED",
+            "O1_tt_retention_coupling": cons if tt_coupled else disf,
+            "O2_minor_agreements": cons if ma_elevated else disf,
+            "O3_dt_verbatim_runs": cons if oral_strict_falsified else undt,
+            "O4_redactional_bleed": cons if m_bleed_pos else undt,
+            "O5_buneman_4point": undt,
         },
         "H6_MULTISTAGE_PROTO_GOSPEL": {
-            "O1_tt_retention_coupling": "UNDERDETERMINED_OR_CONFOUNDED",
-            "O2_minor_agreements": "UNDERDETERMINED_OR_CONFOUNDED",
-            "O3_dt_verbatim_runs": "CONSISTENT_WITH_OBSERVABLE" if oral_strict_falsified else "UNDERDETERMINED_OR_CONFOUNDED",
-            "O4_redactional_bleed": "UNDERDETERMINED_OR_CONFOUNDED",
-            "O5_buneman_4point": "CONSISTENT_WITH_OBSERVABLE" if reticulate else "UNDERDETERMINED_OR_CONFOUNDED",
+            "O1_tt_retention_coupling": undt,
+            "O2_minor_agreements": undt,
+            "O3_dt_verbatim_runs": cons if oral_strict_falsified else undt,
+            "O4_redactional_bleed": undt,
+            "O5_buneman_4point": cons if reticulate else undt,
         },
         "H7_ORAL_MEMORY_TRADITION": {
-            "O1_tt_retention_coupling": "UNDERDETERMINED_OR_CONFOUNDED",
-            "O2_minor_agreements": "UNDERDETERMINED_OR_CONFOUNDED",
-            "O3_dt_verbatim_runs": "FALSIFIED_STRICT_VERSION" if oral_strict_falsified else "CONSISTENT_WITH_OBSERVABLE",
-            "O4_redactional_bleed": "DISFAVORED_BY_OBSERVABLE" if (m_bleed_pos or l_bleed_neg) else "CONSISTENT_WITH_OBSERVABLE",
-            "O5_buneman_4point": "UNDERDETERMINED_OR_CONFOUNDED",
+            "O1_tt_retention_coupling": undt,
+            "O2_minor_agreements": undt,
+            "O3_dt_verbatim_runs": fals if oral_strict_falsified else cons,
+            "O4_redactional_bleed": (
+                disf if (m_bleed_pos or l_bleed_neg) else cons
+            ),
+            "O5_buneman_4point": undt,
         },
     }
 
 
 def _make_tok(lemma: str, direct: bool = False) -> dict[str, str]:
-    return {"pos": "V-", "parse": "1P------" if direct else "3S------", "surface": lemma, "lemma": lemma}
+    """Construct a synthetic MorphGNT-like token dictionary for calibration.
+
+    Args:
+        lemma: Synthetic lemma string.
+        direct: When ``True``, tag as 1st-person (``sayings_direct``);
+            otherwise 3rd-person (``narrative``).
+
+    Returns:
+        Token dictionary with ``pos``, ``parse``, ``surface``, and ``lemma``.
+    """
+    return {
+        "pos": "V-",
+        "parse": "1P------" if direct else "3S------",
+        "surface": lemma,
+        "lemma": lemma,
+    }
 
 
 def run_calibration_smoke(seed: int = 20261219) -> dict[str, Any]:
-    """
-    Deterministic planted-ground-truth calibration verifying that the harness
-    separates:
-      Case A: Independent 2SH-like tree (Mk->Mt, Mk->Lk independently; Q->Mt, Q->Lk)
-      Case B: Direct FH-like copy (Mk->Mt, Mk->Lk with Mt->Lk coupling + M->Lk bleed)
+    """Run deterministic planted-truth calibration on two synthetic regimes.
+
+    Verifies that the harness discriminates:
+      - Case A: Independent 2SH-like tree (``Mk->Mt``, ``Mk->Lk``
+        independently; ``Q->Mt``, ``Q->Lk``).
+      - Case B: Direct FH-like copy (``Mk->Mt``, ``Mk->Lk`` with ``Mt->Lk``
+        coupling and ``M->Lk`` vocabulary bleed).
+
+    Args:
+        seed: PRNG seed for synthetic corpus generation and bootstrap tests.
+
+    Returns:
+        Dictionary containing ``mode``, ``all_passed``, per-assertion
+        ``checks``, and full O1-O5 outputs for both planted cases.
     """
     rng = random.Random(seed)
     mk_vocab = [f"mkw{i}" for i in range(120)]
@@ -798,16 +1166,35 @@ def run_calibration_smoke(seed: int = 20261219) -> dict[str, Any]:
     jn_vocab = [f"jnw{i}" for i in range(120)]
 
     def _build_case(direct_mt_to_lk: bool) -> dict[str, Any]:
+        """Generate a synthetic corpus and run observables O1-O5 on it.
+
+        Args:
+            direct_mt_to_lk: When ``True``, plant direct ``Mt->Lk`` retention
+                coupling, Minor Agreements, and ``M->Lk`` bleed.
+
+        Returns:
+            Dictionary with keys ``O1`` through ``O5`` and ``labels``.
+        """
         tt, dt, m_only, l_only = [], [], [], []
         for idx in range(30):
             mk_words = rng.sample(mk_vocab, 24)
-            mt_words = [w for w in mk_words if rng.random() < 0.65] + rng.sample(m_vocab, 6)
+            mt_words = (
+                [w for w in mk_words if rng.random() < 0.65]
+                + rng.sample(m_vocab, 6)
+            )
             if direct_mt_to_lk:
-                lk_words = [w for w in mk_words if (w in mt_words and rng.random() < 0.88) or (w not in mt_words and rng.random() < 0.25)]
-                # Plant non-trivial MAs from Mt's additions
+                lk_words = [
+                    w for w in mk_words
+                    if (w in mt_words and rng.random() < 0.88)
+                    or (w not in mt_words and rng.random() < 0.25)
+                ]
+                # Plant non-trivial Minor Agreements from Mt's additions.
                 lk_words += mt_words[-4:] + rng.sample(l_vocab, 4)
             else:
-                lk_words = [w for w in mk_words if rng.random() < 0.65] + rng.sample(l_vocab, 6)
+                lk_words = (
+                    [w for w in mk_words if rng.random() < 0.65]
+                    + rng.sample(l_vocab, 6)
+                )
             tt.append(
                 {
                     "id": f"tt_{idx}",
@@ -837,8 +1224,18 @@ def run_calibration_smoke(seed: int = 20261219) -> dict[str, Any]:
                 }
             )
         for idx in range(20):
-            m_only.append({"id": f"m_{idx}", "mt": [_make_tok(w, True) for w in rng.sample(m_vocab, 16)]})
-            l_only.append({"id": f"l_{idx}", "lk": [_make_tok(w, True) for w in rng.sample(l_vocab, 16)]})
+            m_only.append(
+                {
+                    "id": f"m_{idx}",
+                    "mt": [_make_tok(w, True) for w in rng.sample(m_vocab, 16)]
+                }
+            )
+            l_only.append(
+                {
+                    "id": f"l_{idx}",
+                    "lk": [_make_tok(w, True) for w in rng.sample(l_vocab, 16)]
+                }
+            )
         blocks = {
             "Mt": [Counter(content_lemmas(p["mt"])) for p in tt + dt + m_only],
             "Mk": [Counter(content_lemmas(p["mk"])) for p in tt],
@@ -848,20 +1245,39 @@ def run_calibration_smoke(seed: int = 20261219) -> dict[str, Any]:
         o1 = compute_o1_tt_retention_coupling(tt, n_boot=300, seed=seed)
         o2 = compute_o2_minor_agreements(tt, n_perm=300, seed=seed)
         o3 = compute_o3_dt_verbatim_and_order(dt, tt, n_perm=1000, seed=seed)
-        o4 = compute_o4_redactional_bleed_register_controlled(m_only, l_only, dt, n_boot=300, seed=seed)
+        o4 = compute_o4_redactional_bleed_register_controlled(
+            m_only, l_only, dt, n_boot=300, seed=seed
+        )
         o5 = compute_o5_buneman_4point(blocks, n_boot=200, seed=seed)
         labels = evaluate_hypothesis_labels(o1, o2, o3, o4, o5)
-        return {"O1": o1, "O2": o2, "O3": o3, "O4": o4, "O5": o5, "labels": labels}
+        return {"O1": o1, "O2": o2, "O3": o3, "O4": o4, "O5": o5,
+                "labels": labels}
 
     case_a = _build_case(direct_mt_to_lk=False)
     case_b = _build_case(direct_mt_to_lk=True)
+    la_h1 = case_a["labels"]["H1_2SH_4DH"]
+    lb_h1 = case_b["labels"]["H1_2SH_4DH"]
+    lb_h2 = case_b["labels"]["H2_FARRER_GOULDER_GOODACRE"]
+    lb_h7 = case_b["labels"]["H7_ORAL_MEMORY_TRADITION"]
     checks = {
-        "case_a_2sh_o1_consistent": case_a["labels"]["H1_2SH_4DH"]["O1_tt_retention_coupling"] == "CONSISTENT_WITH_OBSERVABLE",
-        "case_a_2sh_o2_consistent": case_a["labels"]["H1_2SH_4DH"]["O2_minor_agreements"] == "CONSISTENT_WITH_OBSERVABLE",
-        "case_b_strict_2sh_o1_falsified": case_b["labels"]["H1_2SH_4DH"]["O1_tt_retention_coupling"] == "FALSIFIED_STRICT_VERSION",
-        "case_b_strict_2sh_o2_falsified": case_b["labels"]["H1_2SH_4DH"]["O2_minor_agreements"] == "FALSIFIED_STRICT_VERSION",
-        "case_b_fh_o4_consistent": case_b["labels"]["H2_FARRER_GOULDER_GOODACRE"]["O4_redactional_bleed"] == "CONSISTENT_WITH_OBSERVABLE",
-        "case_b_strict_oral_falsified": case_b["labels"]["H7_ORAL_MEMORY_TRADITION"]["O3_dt_verbatim_runs"] == "FALSIFIED_STRICT_VERSION",
+        "case_a_2sh_o1_consistent": (
+            la_h1["O1_tt_retention_coupling"] == "CONSISTENT_WITH_OBSERVABLE"
+        ),
+        "case_a_2sh_o2_consistent": (
+            la_h1["O2_minor_agreements"] == "CONSISTENT_WITH_OBSERVABLE"
+        ),
+        "case_b_strict_2sh_o1_falsified": (
+            lb_h1["O1_tt_retention_coupling"] == "FALSIFIED_STRICT_VERSION"
+        ),
+        "case_b_strict_2sh_o2_falsified": (
+            lb_h1["O2_minor_agreements"] == "FALSIFIED_STRICT_VERSION"
+        ),
+        "case_b_fh_o4_consistent": (
+            lb_h2["O4_redactional_bleed"] == "CONSISTENT_WITH_OBSERVABLE"
+        ),
+        "case_b_strict_oral_falsified": (
+            lb_h7["O3_dt_verbatim_runs"] == "FALSIFIED_STRICT_VERSION"
+        ),
     }
     return {
         "mode": "calibration_smoke",
@@ -873,6 +1289,17 @@ def run_calibration_smoke(seed: int = 20261219) -> dict[str, Any]:
 
 
 def _file_sha256(path: Path) -> str:
+    """Compute the lowercase hexadecimal SHA-256 digest of a file.
+
+    Args:
+        path: Path to the file to hash.
+
+    Returns:
+        64-character hexadecimal SHA-256 digest string.
+
+    Raises:
+        OSError: If ``path`` cannot be opened or read.
+    """
     h = hashlib.sha256()
     with path.open("rb") as fh:
         for chunk in iter(lambda: fh.read(65536), b""):
@@ -887,13 +1314,30 @@ def run_morphgnt_corpus(
     seed: int,
     edition_label: str = "SBLGNT_MorphGNT",
 ) -> dict[str, Any]:
-    """
-    Execute all pre-registered observables O1-O6 on a real MorphGNT corpus +
-    pericope alignment JSON table.
-    Expected MorphGNT files in morphgnt_dir:
-      61-Mt-morphgnt.txt, 62-Mk-morphgnt.txt, 63-Lk-morphgnt.txt, 64-Jn-morphgnt.txt
-    Expected synopsis_json schema:
-      List of objects with keys: id, mt (ref or null), mk (ref or null), lk (ref or null)
+    """Execute pre-registered observables O1-O5 on a MorphGNT corpus.
+
+    Expected files inside ``morphgnt_dir``:
+      ``61-Mt-morphgnt.txt``, ``62-Mk-morphgnt.txt``,
+      ``63-Lk-morphgnt.txt``, and ``64-Jn-morphgnt.txt``.
+
+    Expected ``synopsis_json`` schema:
+      JSON list of objects with keys ``id``, ``mt``, ``mk``, and ``lk``
+      (verse reference strings or ``null``).
+
+    Args:
+        morphgnt_dir: Directory containing the four MorphGNT Gospel files.
+        synopsis_json: Path to the JSON pericope alignment table.
+        n_boot: Number of bootstrap/permutation iterations.
+        seed: Deterministic PRNG seed.
+        edition_label: Provenance label identifying the Greek text edition.
+
+    Returns:
+        Full JSON-serializable report with input SHA-256 hashes, pericope
+        counts, O1-O5 numerical metrics, and 35 mechanical cell labels.
+
+    Raises:
+        OSError: If any required input file is missing or unreadable.
+        json.JSONDecodeError: If ``synopsis_json`` is not valid JSON.
     """
     files = {
         "Mt": morphgnt_dir / "61-Mt-morphgnt.txt",
@@ -910,6 +1354,14 @@ def run_morphgnt_corpus(
     tt, dt, m_only, l_only = [], [], [], []
 
     def _first_pos(ref: str | None) -> int:
+        """Encode the starting ``(chapter, verse)`` of a reference as an int.
+
+        Args:
+            ref: Verse reference string or ``None``.
+
+        Returns:
+            Sortable integer ``chapter * 1000 + verse``, or ``0`` if empty.
+        """
         keys = parse_verse_range(ref or "")
         if not keys:
             return 0
@@ -944,7 +1396,7 @@ def run_morphgnt_corpus(
         elif has_lk and not has_mk and not has_mt:
             l_only.append(rec)
 
-    # Chapter-level blocks across all four Gospels for Buneman 4-point matrix
+    # Chapter-level blocks across all four Gospels for Buneman 4-point matrix.
     gospel_blocks: dict[str, list[Counter[str]]] = {}
     for g in ("Mt", "Mk", "Lk", "Jn"):
         by_ch: dict[int, Counter[str]] = defaultdict(Counter)
@@ -956,7 +1408,9 @@ def run_morphgnt_corpus(
     o1 = compute_o1_tt_retention_coupling(tt, n_boot=n_boot, seed=seed)
     o2 = compute_o2_minor_agreements(tt, n_perm=n_boot, seed=seed)
     o3 = compute_o3_dt_verbatim_and_order(dt, tt, n_perm=n_boot, seed=seed)
-    o4 = compute_o4_redactional_bleed_register_controlled(m_only, l_only, dt, n_boot=n_boot, seed=seed)
+    o4 = compute_o4_redactional_bleed_register_controlled(
+        m_only, l_only, dt, n_boot=n_boot, seed=seed
+    )
     o5 = compute_o5_buneman_4point(gospel_blocks, n_boot=n_boot, seed=seed)
     labels = evaluate_hypothesis_labels(o1, o2, o3, o4, o5)
 
@@ -982,14 +1436,52 @@ def run_morphgnt_corpus(
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Synoptic Q Subspace Falsifier (S=0)")
-    ap.add_argument("--smoke", action="store_true", help="Run deterministic planted-truth calibration")
-    ap.add_argument("--morphgnt-dir", type=Path, help="Directory with 61-Mt..64-Jn-morphgnt.txt")
-    ap.add_argument("--synopsis-json", type=Path, help="JSON list of pericope alignments (id, mt, mk, lk)")
-    ap.add_argument("--edition-label", default="SBLGNT_MorphGNT", help="Edition label for provenance")
-    ap.add_argument("--n-boot", type=int, default=2000, help="Bootstrap/permutation iterations")
-    ap.add_argument("--seed", type=int, default=20261219, help="PRNG seed")
-    ap.add_argument("--out", type=Path, help="Optional JSON output path")
+    """Parse CLI arguments and run calibration or MorphGNT corpus analysis.
+
+    Returns:
+        Process exit code (``0`` on success; ``argparse`` exits with ``2`` on
+        invalid arguments).
+    """
+    ap = argparse.ArgumentParser(
+        description="Synoptic Q Subspace Falsifier (S=0)"
+    )
+    ap.add_argument(
+        "--smoke",
+        action="store_true",
+        help="Run deterministic planted-truth calibration",
+    )
+    ap.add_argument(
+        "--morphgnt-dir",
+        type=Path,
+        help="Directory with 61-Mt..64-Jn-morphgnt.txt",
+    )
+    ap.add_argument(
+        "--synopsis-json",
+        type=Path,
+        help="JSON list of pericope alignments (id, mt, mk, lk)",
+    )
+    ap.add_argument(
+        "--edition-label",
+        default="SBLGNT_MorphGNT",
+        help="Edition label for provenance",
+    )
+    ap.add_argument(
+        "--n-boot",
+        type=int,
+        default=2000,
+        help="Bootstrap/permutation iterations",
+    )
+    ap.add_argument(
+        "--seed",
+        type=int,
+        default=20261219,
+        help="PRNG seed",
+    )
+    ap.add_argument(
+        "--out",
+        type=Path,
+        help="Optional JSON output path",
+    )
     args = ap.parse_args()
 
     if args.smoke:
